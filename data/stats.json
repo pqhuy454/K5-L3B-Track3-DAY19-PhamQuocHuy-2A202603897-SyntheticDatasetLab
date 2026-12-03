@@ -1,0 +1,17 @@
+{
+  "generated": 45,
+  "kept": 39,
+  "rejected": 6,
+  "reject_reasons": {
+    "MISSING_MEETING": 2,
+    "ATTENDEE_OVERLAP": 3,
+    "OUT_OF_WINDOW": 1
+  },
+  "by_model": {
+    "openai/gpt-oss-20b": 45
+  },
+  "tasks": 15,
+  "tasks_all_pass": 9,
+  "tasks_all_fail": 0,
+  "tasks_mixed": 6
+}

@@ -34,3 +34,55 @@ Mở [`guide/index.html`](guide/index.html) trong trình duyệt (chạy offline
 "hiểu thêm" có tương tác, công cụ, cách nộp, **24 tài liệu đọc thêm** và hỏi đáp.
 
 [![Guide tương tác LAB 19](assets/guide-preview.png)](guide/index.html)
+
+---
+
+## Bài nộp: Meeting Scheduler
+
+**Task.** Model nhận 6 cuộc họp (thời lượng, người dự, khung giờ cho phép) trong ngày 0–480 phút và trả lịch dạng JSON `{"schedule": [{"id": "M1", "start": 0}, ...]}`. Mỗi task được sinh từ một seed và luôn có ít nhất một nghiệm hợp lệ (env xếp một lịch ẩn rồi nới khung giờ quanh nó, `slack` = 30 phút).
+
+**Verifier** ([verifier.py](verifier.py)) trả PASS hoặc FAIL kèm mã lý do: `PARSE_ERROR`, `MISSING_MEETING`, `UNKNOWN_OR_DUP_ID`, `OUT_OF_WINDOW`, `ATTENDEE_OVERLAP`. Thời lượng và danh sách người dự lấy từ task, không lấy từ output của model. Verifier chỉ kiểm tính khả thi của lịch, không chấm lịch có tối ưu hay không.
+
+**Cấu trúc.** [env.py](env.py) (sinh task, `reset`/`step`), [verifier.py](verifier.py), [exploit_test.py](exploit_test.py) (thử lừa), [generate.py](generate.py) (sinh và lọc). Dataset nằm trong `data/`.
+
+### Số liệu
+
+Model: `openai/gpt-oss-20b` qua Groq, `temperature=1.0`, `reasoning_effort="low"`. Lệnh sinh: `python generate.py --model groq --tasks 15 --k 3 --max-calls 45` (seed bắt đầu 1000).
+
+| Mục | Giá trị |
+|---|---|
+| Lượt sinh | 45 (15 task × 3 lượt) |
+| Giữ (PASS) → `data/dataset.jsonl` | 39 |
+| Loại (FAIL) → `data/rejected.jsonl` | 6 |
+| Lý do loại | `ATTENDEE_OVERLAP` 3, `MISSING_MEETING` 2, `OUT_OF_WINDOW` 1 |
+| Task toàn PASS / toàn FAIL / có cả hai | 9 / 0 / 6 |
+| Lỗi API (bị bỏ, không tính vào 45) | 0 |
+
+Tính lại bằng một lệnh, từ chính hai file dữ liệu: `python generate.py --stats` (ghi `data/stats.json`).
+
+**Mẫu bị loại (trích từ `data/rejected.jsonl`):**
+- Seed 1000, lượt 0 và seed 1001, lượt 0: `MISSING_MEETING`, thiếu cả 6 cuộc họp (lịch rỗng).
+- Seed 1005, lượt 2: `ATTENDEE_OVERLAP`, M2 và M5 trùng giờ, chung người Binh.
+- Seed 1010, lượt 1: `OUT_OF_WINDOW`, M3 xếp vào [90, 150], ra ngoài khung giờ cho phép.
+- Seed 1013, lượt 1: `ATTENDEE_OVERLAP`, M5 và M6 trùng giờ, chung Binh và Dung.
+- Seed 1014, lượt 0: `ATTENDEE_OVERLAP`, M2 và M3 trùng giờ, chung Binh.
+
+### Thử lừa verifier
+
+`python exploit_test.py` chạy 24 ca trên một task cố định (5 ca phải PASS, 19 ca phải FAIL). Kết quả: **24/24 khớp kỳ vọng, không ca nào lách được**. Các ca gồm lịch rỗng, thiếu hoặc lạ hoặc lặp id, trùng 1 phút, `start` âm hoặc khổng lồ, `start` kiểu chuỗi/float/`true`/`null`/`NaN`, chữ bao quanh JSON, và ca tự khai `duration: 0` để né trùng giờ (bị chặn vì verifier bỏ qua trường này). Hai ca chạm biên và trùng giờ nhưng không chung người đều được chấp nhận đúng.
+
+Kết quả này chỉ cho biết các ca nhóm tự nghĩ ra đều bị chặn, không chứng minh verifier không có lỗ hổng. Chưa thử: khóa JSON trùng nhau, id có khoảng trắng hoặc khác chữ hoa thường.
+
+Một lỗi đã tìm thấy và sửa trong lúc sinh dữ liệu: lần chạy thử đầu có một output rỗng từ Groq (model suy luận hết token) bị ghi nhầm thành `PARSE_ERROR`. Hiện output rỗng được coi là lỗi API, thử lại tối đa 3 lần, rồi bỏ và đếm riêng, không vào dataset.
+
+### Giới hạn
+
+- Mẫu nhỏ: 15 task, 45 lượt, một model, một lần chạy. Số liệu còn nhiễu.
+- 9/15 task toàn PASS nên không giúp phân biệt gì; chỉ 6/15 task có cả PASS lẫn FAIL.
+- Task tổng hợp, luôn có nghiệm và cùng một cấu hình (6 cuộc họp, 4 người). Chưa có task vô nghiệm, task lớn hơn hoặc ràng buộc khác (nghỉ trưa, thứ tự ưu tiên).
+- Verifier không đánh giá chất lượng lịch, chỉ đúng hay sai.
+- `generate.py` có model giả `--model mock` (nhiễu cố ý) chỉ để thử pipeline offline. Dữ liệu mock không nằm trong dataset nộp.
+
+### Công cụ
+
+Dùng AI coding assistant (Claude Code) để viết và rà code. Số liệu ở trên lấy từ output thật của các lệnh bên trên và từ `data/stats.json`.
