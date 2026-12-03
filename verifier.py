@@ -28,6 +28,8 @@ def parse_schedule(text):
         data = json.loads(_FENCE.sub("", text.strip()))
     except (json.JSONDecodeError, ValueError) as e:
         return None, f"JSON lỗi: {e}"
+    except RecursionError:  # JSON lồng quá sâu: trả FAIL thay vì làm sập chương trình
+        return None, "JSON lồng quá sâu"
     if not isinstance(data, dict) or not isinstance(data.get("schedule"), list):
         return None, "thiếu khóa 'schedule' kiểu list"
     for item in data["schedule"]:

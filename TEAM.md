@@ -41,7 +41,7 @@ Cả hai phần, làm một mình. Phần 1 (environment, verifier): `env.py`, `
 
 Task: model nhận 6 cuộc họp (thời lượng, người dự, khung giờ cho phép) trong ngày 0–480 phút và trả lịch dạng JSON. Verifier kiểm: JSON đúng schema (`PARSE_ERROR`), đủ cuộc họp (`MISSING_MEETING`), không id lạ hoặc lặp (`UNKNOWN_OR_DUP_ID`), nằm trong khung giờ (`OUT_OF_WINDOW`), không trùng giờ giữa các cuộc họp chung người (`ATTENDEE_OVERLAP`). Thời lượng và danh sách người dự lấy từ task, không lấy từ output của model.
 
-Ca đã thử lừa: `exploit_test.py` chạy 24 ca (lịch rỗng, thiếu hoặc lạ hoặc lặp id, trùng 1 phút, `start` âm, khổng lồ, kiểu chuỗi, float, `true`, `null`, `NaN`, chữ bao quanh JSON, tự khai `duration: 0` để né trùng giờ, và các ca phải PASS như chạm biên). Kết quả 24/24 khớp kỳ vọng, không ca nào lách được nên không cần vá. Kết quả này không chứng minh verifier hết lỗ hổng; chưa thử khóa JSON trùng và id có khoảng trắng hoặc khác chữ hoa thường.
+Ca đã thử lừa: `exploit_test.py` chạy 34 ca, hai vòng. Vòng 1 (24 ca: lịch rỗng, thiếu hoặc lạ hoặc lặp id, trùng 1 phút, `start` âm, khổng lồ, kiểu chuỗi, float, `true`, `null`, `NaN`, chữ bao quanh JSON, tự khai `duration: 0` để né trùng giờ, và các ca phải PASS như chạm biên): 24/24 khớp, không ca nào lách được. Vòng 2 (10 ca: id sai chữ hoa thường hoặc có khoảng trắng hoặc full-width, khóa JSON trùng, `bytes`, số nguyên 5000 chữ số, JSON lồng sâu, 50000 mục id lạ): tìm thấy 1 lỗ hổng, JSON lồng 100000 tầng làm verifier ném `RecursionError` thay vì trả FAIL. Đã vá bằng cách bắt `RecursionError` trong `parse_schedule` và trả `PARSE_ERROR`; chạy lại đạt 34/34. Kết quả này không chứng minh verifier hết lỗ hổng.
 
 Dataset: sinh 45 lượt (15 task × 3 lượt) bằng `openai/gpt-oss-20b` qua Groq, giữ 39, loại 6 (`ATTENDEE_OVERLAP` 3, `MISSING_MEETING` 2, `OUT_OF_WINDOW` 1). Trong lúc sinh dữ liệu phát hiện và sửa một lỗi: output rỗng từ model suy luận bị ghi nhầm là `PARSE_ERROR`, nay được coi là lỗi API và bỏ ra khỏi dataset. Giới hạn: mẫu nhỏ, một model, 9/15 task toàn PASS.
 
@@ -53,8 +53,8 @@ Tệp: `env.py`, `verifier.py`, `exploit_test.py`, `generate.py`, `data/dataset.
 
 Lệnh người khác chạy lại được:
 
-- `python exploit_test.py` in 24 ca và dòng `24/24 ca khớp kỳ vọng`.
+- `python exploit_test.py` in 34 ca và dòng `34/34 ca khớp kỳ vọng`.
 - `python generate.py --stats` tính lại số liệu từ hai file dữ liệu: `generated` 45, `kept` 39, `rejected` 6.
 - Sinh lại: `python generate.py --model groq --tasks 15 --k 3 --max-calls 45` (cần `GROQ_API_KEY` trong `.env`; kết quả có thể khác vì `temperature=1.0`).
 
-Phần chưa chạy: thử lừa với khóa JSON trùng và id có khoảng trắng hoặc khác chữ hoa thường; task cấu hình khó hơn (nhiều cuộc họp, `slack` nhỏ).
+Phần chưa chạy: thử lừa với output cực lớn (hàng chục MB) và khóa JSON trùng ở cấp từng mục; task cấu hình khó hơn (nhiều cuộc họp, `slack` nhỏ).

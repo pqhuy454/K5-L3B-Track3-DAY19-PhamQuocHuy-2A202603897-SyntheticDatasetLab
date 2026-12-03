@@ -69,9 +69,13 @@ Tính lại bằng một lệnh, từ chính hai file dữ liệu: `python gener
 
 ### Thử lừa verifier
 
-`python exploit_test.py` chạy 24 ca trên một task cố định (5 ca phải PASS, 19 ca phải FAIL). Kết quả: **24/24 khớp kỳ vọng, không ca nào lách được**. Các ca gồm lịch rỗng, thiếu hoặc lạ hoặc lặp id, trùng 1 phút, `start` âm hoặc khổng lồ, `start` kiểu chuỗi/float/`true`/`null`/`NaN`, chữ bao quanh JSON, và ca tự khai `duration: 0` để né trùng giờ (bị chặn vì verifier bỏ qua trường này). Hai ca chạm biên và trùng giờ nhưng không chung người đều được chấp nhận đúng.
+`python exploit_test.py` chạy 34 ca trên một task cố định (5 ca phải PASS, 29 ca phải FAIL), làm hai vòng. Vòng 1 (24 ca): 24/24 khớp, không ca nào lách được. Vòng 2 (10 ca mới): **tìm thấy 1 lỗ hổng, đã vá**, xem bên dưới. Sau khi vá: **34/34 khớp kỳ vọng**. Các ca vòng 1 gồm lịch rỗng, thiếu hoặc lạ hoặc lặp id, trùng 1 phút, `start` âm hoặc khổng lồ, `start` kiểu chuỗi/float/`true`/`null`/`NaN`, chữ bao quanh JSON, và ca tự khai `duration: 0` để né trùng giờ (bị chặn vì verifier bỏ qua trường này). Hai ca chạm biên và trùng giờ nhưng không chung người đều được chấp nhận đúng.
 
-Kết quả này chỉ cho biết các ca nhóm tự nghĩ ra đều bị chặn, không chứng minh verifier không có lỗ hổng. Chưa thử: khóa JSON trùng nhau, id có khoảng trắng hoặc khác chữ hoa thường.
+**Lỗ hổng tìm thấy ở vòng 2:** output là JSON lồng 100000 tầng (`[[[[...]]]]`) làm `json.loads` ném `RecursionError`, mà `verifier.py` chỉ bắt `JSONDecodeError` và `ValueError`. Verifier sập thay vì trả FAIL, và một output như vậy sẽ làm chết cả `generate.py` giữa lúc sinh dữ liệu. **Cách vá:** `parse_schedule` bắt thêm `RecursionError` và trả `PARSE_ERROR` ("JSON lồng quá sâu"). Chạy lại: ca này trả đúng `FAIL PARSE_ERROR`, tổng 34/34.
+
+Vòng 2 gồm 10 ca: id khác chữ hoa thường, id có khoảng trắng, id full-width, khóa `schedule` trùng (giá trị cuối thắng), khóa viết hoa, rác sau JSON, output kiểu `bytes`, số nguyên 5000 chữ số, JSON lồng sâu, và 50000 mục id lạ kèm lịch hợp lệ. Chín ca đầu đã bị chặn đúng ngay từ đầu.
+
+Kết quả này chỉ cho biết các ca nhóm tự nghĩ ra đều bị chặn hoặc đã vá, không chứng minh verifier không còn lỗ hổng nào khác. Chưa thử: output cực lớn (hàng chục MB), JSON có khóa trùng ở cấp từng mục.
 
 Một lỗi đã tìm thấy và sửa trong lúc sinh dữ liệu: lần chạy thử đầu có một output rỗng từ Groq (model suy luận hết token) bị ghi nhầm thành `PARSE_ERROR`. Hiện output rỗng được coi là lỗi API, thử lại tối đa 3 lần, rồi bỏ và đếm riêng, không vào dataset.
 
