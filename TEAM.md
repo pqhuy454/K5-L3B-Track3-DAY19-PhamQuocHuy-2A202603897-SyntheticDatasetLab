@@ -49,7 +49,7 @@ Dùng AI coding assistant (Claude Code) để viết và rà code.
 
 ### Bằng chứng
 
-Tệp: `env.py`, `verifier.py`, `exploit_test.py`, `generate.py`, `data/dataset.jsonl`, `data/rejected.jsonl`, `data/stats.json`. Mã commit: 5acb1d4.
+Tệp: `env.py`, `verifier.py`, `exploit_test.py`, `generate.py`, `data/dataset.jsonl`, `data/rejected.jsonl`, `data/stats.json`. Mã commit: a4b8577.
 
 Lệnh người khác chạy lại được:
 
